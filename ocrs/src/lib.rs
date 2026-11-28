@@ -68,6 +68,17 @@ pub struct OcrEngineParams {
     /// If this option is not set, text recognition may produce any character
     /// from the recognition model's alphabet.
     pub allowed_chars: Option<String>,
+
+    /// Confidence threshold applied to the output of the text detection model
+    /// to decide whether a pixel is text or not.
+    ///
+    /// Lower values detect more text but may merge nearby words or produce
+    /// false positives. Higher values are stricter. The best value can depend
+    /// on the detection model in use.
+    ///
+    /// If not specified, a default of 0.2 is used. The effective value can be
+    /// queried with [`OcrEngine::detection_threshold`].
+    pub detection_threshold: Option<f32>,
 }
 
 /// Internal counterpart to [`OcrEngineParams`] which is generic over the
@@ -80,6 +91,7 @@ struct OcrEngineParamsImpl<M: Model> {
     decode_method: DecodeMethod,
     alphabet: Option<String>,
     allowed_chars: Option<String>,
+    detection_threshold: Option<f32>,
 }
 
 impl From<OcrEngineParams> for OcrEngineParamsImpl<rten::Model> {
@@ -91,6 +103,7 @@ impl From<OcrEngineParams> for OcrEngineParamsImpl<rten::Model> {
             decode_method,
             alphabet,
             allowed_chars,
+            detection_threshold,
         } = params;
 
         Self {
@@ -100,6 +113,7 @@ impl From<OcrEngineParams> for OcrEngineParamsImpl<rten::Model> {
             decode_method,
             alphabet,
             allowed_chars,
+            detection_threshold,
         }
     }
 }
@@ -137,9 +151,13 @@ impl OcrEngine {
     fn new_impl<M: Model + Send + Sync + 'static>(
         params: OcrEngineParamsImpl<M>,
     ) -> Result<OcrEngine, OcrError> {
+        let mut detector_params = TextDetectorParams::default();
+        if let Some(threshold) = params.detection_threshold {
+            detector_params.text_threshold = threshold;
+        }
         let detector = params
             .detection_model
-            .map(|model| TextDetector::from_model(model, Default::default()))
+            .map(|model| TextDetector::from_model(model, detector_params))
             .transpose()?;
         let recognizer = params
             .recognition_model
@@ -312,7 +330,7 @@ mod tests {
 
     use super::{
         DimOrder, ImageSource, Model, OcrEngine, OcrEngineParamsImpl, OcrErrorKind,
-        DEFAULT_ALPHABET,
+        TextDetectorParams, DEFAULT_ALPHABET,
     };
     use crate::errors::ModelError;
 
@@ -464,6 +482,29 @@ mod tests {
         assert_eq!(chans, 1);
         assert_eq!(width, image.size(2));
         assert_eq!(height, image.size(1));
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_ocr_engine_detection_threshold() -> Result<(), Box<dyn Error>> {
+        // Default threshold is used if none is specified.
+        let engine = OcrEngine::new_impl(OcrEngineParamsImpl {
+            detection_model: Some(FakeDetectionModel {}),
+            ..Default::default()
+        })?;
+        assert_eq!(
+            engine.detection_threshold(),
+            TextDetectorParams::default().text_threshold
+        );
+
+        // A custom threshold overrides the default.
+        let engine = OcrEngine::new_impl(OcrEngineParamsImpl {
+            detection_model: Some(FakeDetectionModel {}),
+            detection_threshold: Some(0.4),
+            ..Default::default()
+        })?;
+        assert_eq!(engine.detection_threshold(), 0.4);
 
         Ok(())
     }
