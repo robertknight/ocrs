@@ -1,3 +1,46 @@
+//! ocrs is a library for extracting text from images, also known as OCR
+//! (Optical Character Recognition).
+//!
+//! It uses neural network models to detect and recognize text in an image. To
+//! use the library, you first load the models from
+//! [ONNX](https://onnx.ai)-format files and then create an [`OcrEngine`]
+//! instance. With a configured engine you can then extract text from an image
+//! using [`OcrEngine::get_text`]. To get text with bounding boxes, use the
+//! lower-level [`detect_words`](OcrEngine::detect_words) and
+//! [`recognize_text`](OcrEngine::recognize_text) APIs.
+//!
+//! # Example
+//!
+//! Create an [`OcrEngine`] with text detection and recognition models, then
+//! use it to extract text from an image. See the
+//! [download-models.sh](https://github.com/robertknight/ocrs/blob/main/ocrs/examples/download-models.sh)
+//! script for the current download URLs for the models.
+//!
+//! ```no_run
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! use ocrs::{ImageSource, OcrEngine, OcrEngineParams};
+//! use rten::Model;
+//!
+//! let detection_model = Model::load_file("text-detection.onnx")?;
+//! let recognition_model = Model::load_file("text-recognition.onnx")?;
+//!
+//! let engine = OcrEngine::new(
+//!     OcrEngineParams::default()
+//!         .with_detection_model(Some(detection_model))
+//!         .with_recognition_model(Some(recognition_model)),
+//! )?;
+//!
+//! // Load an image using the `image` crate and convert it to RGB.
+//! let img = image::open("image.png")?.into_rgb8();
+//! let img_source = ImageSource::from_bytes(img.as_raw(), img.dimensions())?;
+//! let input = engine.prepare_input(img_source)?;
+//!
+//! let text = engine.get_text(&input)?;
+//! println!("{}", text);
+//! # Ok(())
+//! # }
+//! ```
+
 use rten_imageproc::RotatedRect;
 use rten_tensor::prelude::*;
 use rten_tensor::NdTensor;
