@@ -34,7 +34,26 @@ pub use text_items::{TextChar, TextItem, TextLine, TextWord};
 const DEFAULT_ALPHABET: &str = " 0123456789!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~EABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 /// Configuration for an [OcrEngine] instance.
+///
+/// To construct it, create a default instance and then use the `with_*`
+/// methods to set the fields you need:
+///
+/// ```no_run
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// use ocrs::OcrEngineParams;
+/// use rten::Model;
+///
+/// let detection_model = Model::load_file("text-detection.onnx")?;
+/// let recognition_model = Model::load_file("text-recognition.onnx")?;
+///
+/// let params = OcrEngineParams::default()
+///     .with_detection_model(Some(detection_model))
+///     .with_recognition_model(Some(recognition_model));
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Default)]
+#[non_exhaustive]
 pub struct OcrEngineParams {
     /// Model used to detect text words in the image.
     pub detection_model: Option<rten::Model>,
@@ -79,6 +98,50 @@ pub struct OcrEngineParams {
     /// If not specified, a default of 0.2 is used. The effective value can be
     /// queried with [`OcrEngine::detection_threshold`].
     pub detection_threshold: Option<f32>,
+}
+
+impl OcrEngineParams {
+    /// Set the [`detection_model`](Self::detection_model) field.
+    pub fn with_detection_model(mut self, detection_model: Option<rten::Model>) -> Self {
+        self.detection_model = detection_model;
+        self
+    }
+
+    /// Set the [`recognition_model`](Self::recognition_model) field.
+    pub fn with_recognition_model(mut self, recognition_model: Option<rten::Model>) -> Self {
+        self.recognition_model = recognition_model;
+        self
+    }
+
+    /// Set the [`debug`](Self::debug) field.
+    pub fn with_debug(mut self, debug: bool) -> Self {
+        self.debug = debug;
+        self
+    }
+
+    /// Set the [`decode_method`](Self::decode_method) field.
+    pub fn with_decode_method(mut self, decode_method: DecodeMethod) -> Self {
+        self.decode_method = decode_method;
+        self
+    }
+
+    /// Set the [`alphabet`](Self::alphabet) field.
+    pub fn with_alphabet(mut self, alphabet: Option<String>) -> Self {
+        self.alphabet = alphabet;
+        self
+    }
+
+    /// Set the [`allowed_chars`](Self::allowed_chars) field.
+    pub fn with_allowed_chars(mut self, allowed_chars: Option<String>) -> Self {
+        self.allowed_chars = allowed_chars;
+        self
+    }
+
+    /// Set the [`detection_threshold`](Self::detection_threshold) field.
+    pub fn with_detection_threshold(mut self, detection_threshold: Option<f32>) -> Self {
+        self.detection_threshold = detection_threshold;
+        self
+    }
 }
 
 /// Internal counterpart to [`OcrEngineParams`] which is generic over the

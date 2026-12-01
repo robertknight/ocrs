@@ -396,20 +396,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     })?;
 
     // Initialize OCR engine.
-    #[allow(clippy::needless_update)]
-    let engine = OcrEngine::new(OcrEngineParams {
-        detection_model: Some(detection_model),
-        recognition_model: Some(recognition_model),
-        debug: args.debug,
-        alphabet: args.alphabet,
-        decode_method: if args.beam_search {
+    let params = OcrEngineParams::default()
+        .with_detection_model(Some(detection_model))
+        .with_recognition_model(Some(recognition_model))
+        .with_debug(args.debug)
+        .with_alphabet(args.alphabet)
+        .with_decode_method(if args.beam_search {
             DecodeMethod::BeamSearch { width: 100 }
         } else {
             DecodeMethod::Greedy
-        },
-        allowed_chars: args.allowed_chars,
-        ..Default::default()
-    })?;
+        })
+        .with_allowed_chars(args.allowed_chars);
+    let engine = OcrEngine::new(params)?;
 
     // Read image into HWC tensor.
     let (color_img, input_path): (NdTensor<u8, 3>, String) = match &args.input {

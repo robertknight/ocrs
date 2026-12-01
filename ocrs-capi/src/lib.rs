@@ -91,12 +91,11 @@ fn make_engine(
     detection_model: Option<Model>,
     recognition_model: Option<Model>,
 ) -> Result<*mut OcrsEngine, String> {
-    let engine = OcrEngine::new(OcrEngineParams {
-        detection_model,
-        recognition_model,
-        ..Default::default()
-    })
-    .map_err(|err| format!("failed to create engine: {err:#}"))?;
+    let params = OcrEngineParams::default()
+        .with_detection_model(detection_model)
+        .with_recognition_model(recognition_model);
+    let engine =
+        OcrEngine::new(params).map_err(|err| format!("failed to create engine: {err:#}"))?;
     Ok(Box::into_raw(Box::new(OcrsEngine { engine })))
 }
 
