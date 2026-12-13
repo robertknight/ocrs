@@ -154,19 +154,34 @@ pub fn find_block_separators(words: &[RotatedRect]) -> Vec<Rect> {
     .collect()
 }
 
+/// Options for [`find_text_lines`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LayoutOptions {
+    /// Assume the text is laid out in a single column.
+    ///
+    /// When enabled, column separators are not used when grouping words into
+    /// lines, so words separated by large horizontal gaps (eg. an item name
+    /// and its price on a receipt) are kept on the same line.
+    pub single_column: bool,
+}
+
 /// Group words into lines and sort them into reading order.
-pub fn find_text_lines(words: &[RotatedRect]) -> Vec<Vec<RotatedRect>> {
+pub fn find_text_lines(words: &[RotatedRect], opts: LayoutOptions) -> Vec<Vec<RotatedRect>> {
     let separators = find_block_separators(words);
-    let vertical_separators: Vec<_> = separators
-        .iter()
-        .map(|r| {
-            let center = r.center();
-            Line::from_endpoints(
-                Point::from_yx(r.top(), center.x).to_f32(),
-                Point::from_yx(r.bottom(), center.x).to_f32(),
-            )
-        })
-        .collect();
+    let vertical_separators: Vec<_> = if opts.single_column {
+        Vec::new()
+    } else {
+        separators
+            .iter()
+            .map(|r| {
+                let center = r.center();
+                Line::from_endpoints(
+                    Point::from_yx(r.top(), center.x).to_f32(),
+                    Point::from_yx(r.bottom(), center.x).to_f32(),
+                )
+            })
+            .collect()
+    };
 
     let horizontal_separators: Vec<_> = separators
         .iter()
@@ -236,7 +251,7 @@ pub fn find_text_lines(words: &[RotatedRect]) -> Vec<Vec<RotatedRect>> {
 mod tests {
     use rten_imageproc::{BoundingRect, Point, Rect, RectF, RotatedRect};
 
-    use super::{find_block_separators, find_text_lines};
+    use super::{find_block_separators, find_text_lines, LayoutOptions};
     use crate::test_util::{gen_rect_grid, union_rects};
 
     #[test]
@@ -327,7 +342,7 @@ mod tests {
 
         let mut rng = fastrand::Rng::with_seed(1234);
         rng.shuffle(&mut words);
-        let lines = find_text_lines(&words);
+        let lines = find_text_lines(&words, LayoutOptions::default());
 
         assert_eq!(lines.len() as i32, col_rows * 2);
         for line in lines {
@@ -346,6 +361,55 @@ mod tests {
             assert!((line_height - word_h as f32).abs() <= 1.);
             let expected_width = col_words * (word_w + word_gap) - word_gap;
             assert!((line_width - expected_width as f32).abs() <= 1.);
+        }
+    }
+
+    #[test]
+    fn test_find_text_lines_single_column() {
+        // Create words laid out like a receipt: item names on the left and
+        // prices on the right, separated by a large horizontal gap.
+        let rows = 10;
+        let (line_gap, word_gap) = (3, 2);
+        let (word_h, word_w) = (5, 5);
+
+        let names = gen_rect_grid(
+            Point::from_yx(0, 0),
+            /* grid_shape */ (rows, 3),
+            /* rect_size */ (word_h, word_w),
+            /* gap_size */ (line_gap, word_gap),
+        );
+        let names_boundary = union_rects(&names).unwrap();
+        let prices = gen_rect_grid(
+            Point::from_yx(0, names_boundary.right() + 40),
+            /* grid_shape */ (rows, 1),
+            /* rect_size */ (word_h, word_w),
+            /* gap_size */ (line_gap, word_gap),
+        );
+
+        let mut words: Vec<_> = names
+            .iter()
+            .chain(prices.iter())
+            .copied()
+            .map(|r| RotatedRect::from_rect(r.to_f32()))
+            .collect();
+        let mut rng = fastrand::Rng::with_seed(1234);
+        rng.shuffle(&mut words);
+
+        // By default the gap is treated as a column separator, so each row
+        // is split into two lines.
+        let lines = find_text_lines(&words, LayoutOptions::default());
+        assert_eq!(lines.len() as i32, rows * 2);
+
+        // When assuming a single column, each row is one line.
+        let lines = find_text_lines(
+            &words,
+            LayoutOptions {
+                single_column: true,
+            },
+        );
+        assert_eq!(lines.len() as i32, rows);
+        for line in lines {
+            assert_eq!(line.len(), 4);
         }
     }
 }
