@@ -63,7 +63,7 @@ mod text_items;
 mod wasm_api;
 
 use detection::{TextDetector, TextDetectorParams};
-use layout_analysis::find_text_lines;
+use layout_analysis::{find_text_lines, LayoutOptions};
 use model::Model;
 use preprocess::prepare_image;
 use recognition::{RecognitionOpt, TextRecognizer};
@@ -141,6 +141,15 @@ pub struct OcrEngineParams {
     /// If not specified, a default of 0.2 is used. The effective value can be
     /// queried with [`OcrEngine::detection_threshold`].
     pub detection_threshold: Option<f32>,
+
+    /// Assume the text in the image is laid out in a single column.
+    ///
+    /// By default, layout analysis detects columns and prevents lines of text
+    /// from crossing column boundaries. For documents such as receipts, where
+    /// words on the same line can be separated by large horizontal gaps, this
+    /// can split one line into several. Enabling this option disables column
+    /// detection, so such words are kept on the same line.
+    pub assume_single_column: bool,
 }
 
 impl OcrEngineParams {
@@ -185,6 +194,12 @@ impl OcrEngineParams {
         self.detection_threshold = detection_threshold;
         self
     }
+
+    /// Set the [`assume_single_column`](Self::assume_single_column) field.
+    pub fn with_assume_single_column(mut self, assume_single_column: bool) -> Self {
+        self.assume_single_column = assume_single_column;
+        self
+    }
 }
 
 /// Internal counterpart to [`OcrEngineParams`] which is generic over the
@@ -198,6 +213,7 @@ struct OcrEngineParamsImpl<M: Model> {
     alphabet: Option<String>,
     allowed_chars: Option<String>,
     detection_threshold: Option<f32>,
+    assume_single_column: bool,
 }
 
 impl From<OcrEngineParams> for OcrEngineParamsImpl<rten::Model> {
@@ -210,6 +226,7 @@ impl From<OcrEngineParams> for OcrEngineParamsImpl<rten::Model> {
             alphabet,
             allowed_chars,
             detection_threshold,
+            assume_single_column,
         } = params;
 
         Self {
@@ -220,6 +237,7 @@ impl From<OcrEngineParams> for OcrEngineParamsImpl<rten::Model> {
             alphabet,
             allowed_chars,
             detection_threshold,
+            assume_single_column,
         }
     }
 }
@@ -238,6 +256,9 @@ pub struct OcrEngine {
     /// Indices of characters in `alphabet` that are excluded from recognition
     /// output. See [`OcrEngineParams::allowed_chars`].
     excluded_char_labels: Option<Vec<usize>>,
+
+    /// Options for layout analysis. See [`OcrEngineParams::assume_single_column`].
+    layout_options: LayoutOptions,
 }
 
 /// Input image for OCR analysis. Instances are created using
@@ -300,6 +321,9 @@ impl OcrEngine {
             excluded_char_labels,
             debug: params.debug,
             decode_method: params.decode_method,
+            layout_options: LayoutOptions {
+                single_column: params.assume_single_column,
+            },
         })
     }
 
@@ -348,7 +372,7 @@ impl OcrEngine {
         _input: &OcrInput,
         words: &[RotatedRect],
     ) -> Vec<Vec<RotatedRect>> {
-        find_text_lines(words)
+        find_text_lines(words, self.layout_options)
     }
 
     /// Recognize lines of text in an image.
