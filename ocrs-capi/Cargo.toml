@@ -5,7 +5,6 @@ edition = "2021"
 authors = ["Robert Knight"]
 description = "C ABI for the ocrs OCR engine"
 license = "MIT OR Apache-2.0"
-homepage = "https://github.com/robertknight/ocrs"
 repository = "https://github.com/robertknight/ocrs"
 publish = false
 
