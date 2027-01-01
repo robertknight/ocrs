@@ -80,8 +80,8 @@ recognizes text in an image.
 1. Download the models:
 
 ```sh
-curl -O https://ocrs-models.s3-accelerate.amazonaws.com/text-detection.onnx
-curl -O https://ocrs-models.s3-accelerate.amazonaws.com/text-recognition.onnx
+curl -fLO https://robertknight.me.uk/ocrs-models/text-detection.onnx
+curl -fLO https://robertknight.me.uk/ocrs-models/text-recognition.onnx
 ```
 
 2. Produce raw pixels from any image (here using Python + Pillow). Update the
