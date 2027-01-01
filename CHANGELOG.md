@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2027-01-01
+
+- **Breaking:** `OcrEngineParams` is now marked `#[non_exhaustive]` so new
+  options can be added without breaking compatibility. Use
+  `OcrEngineParams::default()` and `with_` methods to construct
+  instances (https://github.com/robertknight/ocrs/pull/292)
+
+- Added `OcrEngineParams::assume_single_column` option to disable column
+  detection during layout analysis
+  (https://github.com/robertknight/ocrs/pull/296) - thanks @EmreCogac
+
+- Added `OcrEngineParams::detection_threshold` option to customize the
+  confidence threshold for text detection
+  (https://github.com/robertknight/ocrs/pull/291) - thanks @EmreCogac
+
+- Changed the default model download URLs in the CLI, examples and documentation
+  to use a faster CDN (https://github.com/robertknight/ocrs/pull/298)
+
+- Added crate-level documentation with a usage example to the `ocrs` crate
+  (https://github.com/robertknight/ocrs/pull/293)
+
 ## [0.14.0] - 2026-11-08
 
 - Updated to rten v0.28. This fixes bugs with the ONNX `ConvInteger` operator
